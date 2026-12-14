@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Zykrave Home",
+  "version": "1.0.0",
+  "description": "A customizable, privacy-first new tab page and homepage for Firefox.",
+  "icons": {
+    "48": "assets/icons/icon-48.png",
+    "96": "assets/icons/icon-96.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "zykrave-home@zykrave.local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": [
+    "storage",
+    "search",
+    "theme",
+    "tabs",
+    "unlimitedStorage"
+  ],
+  "optional_permissions": [
+    "bookmarks"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "scripts": ["background/background.js"],
+    "type": "module"
+  },
+  "chrome_url_overrides": {
+    "newtab": "pages/newtab.html"
+  },
+  "chrome_settings_overrides": {
+    "homepage": "pages/newtab.html"
+  }
+}

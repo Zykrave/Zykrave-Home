@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zykrave Home</title>
+  <link rel="icon" type="image/png" href="../assets/icons/icon-48.png">
+  <link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true" hidden>
+    <div id="wallpaper-media" class="wallpaper-media"></div>
+    <div id="wallpaper-dim" class="wallpaper-dim"></div>
+  </div>
+
+  <a class="skip-link" href="#pins-board">Skip to pinned sites</a>
+
+  <div class="app-shell">
+    <header class="topbar" aria-label="Workspace controls">
+      <div class="brand" id="brand-container">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <button id="brand-name-btn" type="button" class="brand-name-btn" title="Click to rename workspace">Zykrave Home</button>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="add-pin-btn" type="button" class="topbar-btn">
+          <span>Add Pin</span>
+        </button>
+        <button id="quick-mode-btn" type="button" class="icon-btn topbar-icon-btn" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">
+        </button>
+        <button id="customize-btn" type="button" class="icon-btn topbar-icon-btn" aria-label="Customize workspace" title="Customize">
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section id="hero-widgets" class="hero-widgets" aria-label="Clock and greeting">
+        <time id="widget-clock" class="hero-clock"></time>
+        <p id="widget-date" class="hero-date"></p>
+        <p id="widget-greeting" class="hero-greeting"></p>
+      </section>
+
+      <section class="search-section" aria-label="Search">
+        <form id="search-form" class="search-bar" autocomplete="off">
+          <span class="search-leading-icon" aria-hidden="true"></span>
+          <label class="visually-hidden" for="search-input">Search or enter a URL</label>
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="Search the web or type a URL..."
+            autofocus
+          >
+          <span id="search-mode-badge" class="search-mode-badge" data-mode="search" hidden>Open URL</span>
+          <label class="visually-hidden" for="search-engine-select">Search engine</label>
+          <select id="search-engine-select" class="search-engine-select" title="Choose search engine"></select>
+          <button id="search-submit-btn" type="submit" class="search-submit-btn" aria-label="Search or open URL"></button>
+        </form>
+      </section>
+
+      <section id="pins-board" class="pins-board" aria-label="Pinned sites"></section>
+    </main>
+  </div>
+
+  <div id="context-menu" class="context-menu" role="menu" hidden></div>
+  <div id="modal-host" hidden></div>
+  <div id="settings-drawer-host" hidden></div>
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <script type="module" src="newtab.js"></script>
+</body>
+</html>
