@@ -2,23 +2,37 @@ export const CREAM_INK_LIGHT = {
   background: '#F2EBDD',
   surface: '#F9F4EA',
   card: '#FBF8F1',
-  text: '#1A1714',
-  muted: '#6E665B',
-  border: '#DDD3C2',
-  accent: '#2B47E8'
+  text: '#14110E',
+  muted: '#544C42',
+  border: '#CFC3AE',
+  accent: '#233ED9'
 };
 
 export const CREAM_INK_DARK = {
   background: '#171512',
-  surface: '#1F1C18',
-  card: '#26221D',
-  text: '#F2EBDD',
-  muted: '#A39A8B',
-  border: '#34302A',
-  accent: '#7B91FF'
+  surface: '#211E19',
+  card: '#2A2620',
+  text: '#F7F2E8',
+  muted: '#C2B8A8',
+  border: '#443E35',
+  accent: '#8EA2FF'
 };
 
 export const STORAGE_KEY = 'zykraveHomeState';
+
+export function getDefaultShortcuts() {
+  return {
+    quickSearch: 'Ctrl+K',
+    focusSearch: '/',
+    openSettings: 'Ctrl+,',
+    newPin: 'Alt+N',
+    newCategory: 'Alt+C',
+    toggleTheme: 'Alt+T',
+    toggleSearchBar: 'Alt+S',
+    pinModifier: 'none',
+    categoryModifier: 'shift'
+  };
+}
 
 export function createId(prefix = 'id') {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -32,8 +46,12 @@ export function getDefaultState() {
     schemaVersion: 1,
     brandName: 'Zykrave Home',
     search: {
-      engineName: null
+      engineName: null,
+      hidden: false,
+      suggestionsEnabled: true,
+      webSuggestionsEnabled: true
     },
+    shortcuts: getDefaultShortcuts(),
     categories: [
       {
         id: 'cat_quick',
@@ -133,6 +151,10 @@ function mergeWithDefaults(saved) {
     search: {
       ...defaults.search,
       ...(saved.search || {})
+    },
+    shortcuts: {
+      ...defaults.shortcuts,
+      ...(saved.shortcuts || {})
     },
     categories: Array.isArray(saved.categories) ? saved.categories : defaults.categories,
     theme: {

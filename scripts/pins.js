@@ -54,6 +54,7 @@ function getToneForName(name) {
 
 export function initPins({
   boardEl,
+  categoryTabsEl,
   addPinBtn,
   addCategoryBtn,
   importBookmarksBtn,
@@ -64,6 +65,8 @@ export function initPins({
   updateState
 }) {
   let dragState = null;
+  let activeCategoryId = 'all';
+  let lastTransitionDir = 'fade';
   let activeMenuPin = null;
   let lastFocusedBeforeModal = null;
 
@@ -1472,9 +1475,194 @@ export function initPins({
     return card;
   }
 
-  async function render() {
+  function renderCategoryTabs(categories) {
+    if (!categoryTabsEl) return;
+    categoryTabsEl.textContent = '';
+
+    if (activeCategoryId !== 'all' && !categories.some((c) => c.id === activeCategoryId)) {
+      activeCategoryId = 'all';
+    }
+
+    const list = document.createElement('div');
+    list.className = 'category-tabs-list';
+    list.setAttribute('role', 'tablist');
+
+    const allTab = document.createElement('button');
+    allTab.type = 'button';
+    allTab.className = `category-tab${activeCategoryId === 'all' ? ' is-active' : ''}`;
+    allTab.setAttribute('role', 'tab');
+    allTab.setAttribute('aria-selected', activeCategoryId === 'all' ? 'true' : 'false');
+    allTab.textContent = 'All';
+    allTab.addEventListener('click', () => selectCategory('all'));
+    list.appendChild(allTab);
+
+    categories.forEach((cat, idx) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      const isActive = activeCategoryId === cat.id;
+      tab.className = `category-tab${isActive ? ' is-active' : ''}`;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      tab.title = idx < 9 ? `${cat.name} (Shift+${idx + 1})` : cat.name;
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = cat.name;
+      tab.appendChild(labelSpan);
+
+      if (idx < 9) {
+        const keyBadge = document.createElement('span');
+        keyBadge.className = 'category-tab-key';
+        keyBadge.textContent = String(idx + 1);
+        tab.appendChild(keyBadge);
+      }
+
+      tab.addEventListener('click', () => selectCategory(cat.id));
+      list.appendChild(tab);
+    });
+
+    const newCatBtn = document.createElement('button');
+    newCatBtn.type = 'button';
+    newCatBtn.className = 'category-tab category-tab-add';
+    newCatBtn.title = 'Create new category';
+    newCatBtn.setAttribute('aria-label', 'Create new category');
+    newCatBtn.append(createIcon('plus', 'icon'), document.createTextNode('New Category'));
+    newCatBtn.addEventListener('click', () => openCategoryModal());
+
+    categoryTabsEl.append(list, newCatBtn);
+  }
+
+  function animateBoardTransition(dir) {
+    boardEl.classList.remove('cat-transition-left', 'cat-transition-right', 'cat-transition-fade');
+    void boardEl.offsetWidth;
+    if (dir === 'right') {
+      boardEl.classList.add('cat-transition-right');
+    } else if (dir === 'left') {
+      boardEl.classList.add('cat-transition-left');
+    } else {
+      boardEl.classList.add('cat-transition-fade');
+    }
+  }
+
+  async function selectCategory(targetIdOrAll) {
+    const state = getState();
+    const categories = state.categories || [];
+    const nextId =
+      targetIdOrAll === 'all' || categories.some((c) => c.id === targetIdOrAll)
+        ? targetIdOrAll
+        : 'all';
+
+    if (nextId === activeCategoryId) return false;
+
+    const getOrder = (id) => (id === 'all' ? -1 : categories.findIndex((c) => c.id === id));
+    const prevOrder = getOrder(activeCategoryId);
+    const nextOrder = getOrder(nextId);
+    lastTransitionDir = nextOrder > prevOrder ? 'right' : nextOrder < prevOrder ? 'left' : 'fade';
+
+    activeCategoryId = nextId;
+    await render({ animate: true });
+    return true;
+  }
+
+  async function selectCategoryByIndex(indexZeroBased) {
+    const categories = getState().categories || [];
+    const target = categories[indexZeroBased];
+    if (!target) return false;
+    // Pressing the already-active category shortcut toggles back to All
+    if (activeCategoryId === target.id) {
+      return selectCategory('all');
+    }
+    return selectCategory(target.id);
+  }
+
+  function openExternalImportPreview(parsedImport) {
+    const totalPins = parsedImport.pinCount || 0;
+    const catCount = parsedImport.categories.length;
+
+    openModal(
+      `Import from ${parsedImport.formatName}`,
+      (body, footer, { close }) => {
+        const summary = document.createElement('p');
+        summary.className = 'modal-copy';
+        summary.textContent = `Found ${totalPins} ${totalPins === 1 ? 'link' : 'links'} across ${catCount} ${catCount === 1 ? 'category' : 'categories'}. Your theme, wallpaper, and settings will stay untouched.`;
+
+        const list = document.createElement('div');
+        list.className = 'bookmark-folder-list';
+        parsedImport.categories.forEach((cat) => {
+          const row = document.createElement('div');
+          row.className = 'bookmark-folder-row';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'bookmark-folder-name';
+          nameSpan.textContent = cat.name;
+          const countSpan = document.createElement('span');
+          countSpan.className = 'bookmark-folder-count';
+          countSpan.textContent = `${cat.pins.length}`;
+          row.append(nameSpan, countSpan);
+          list.appendChild(row);
+        });
+
+        body.append(summary, list);
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-secondary';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', close);
+
+        const replaceBtn = document.createElement('button');
+        replaceBtn.type = 'button';
+        replaceBtn.className = 'btn btn-danger';
+        replaceBtn.textContent = 'Replace All Pins';
+        replaceBtn.addEventListener('click', async () => {
+          await updateState((draft) => {
+            draft.categories = parsedImport.categories;
+          });
+          activeCategoryId = 'all';
+          await render({ animate: true });
+          close();
+          showToast(`Imported ${totalPins} sites (replaced existing)`);
+          syncAutoIcons();
+        });
+
+        const mergeBtn = document.createElement('button');
+        mergeBtn.type = 'button';
+        mergeBtn.className = 'btn btn-primary';
+        mergeBtn.textContent = 'Merge with Existing';
+        mergeBtn.addEventListener('click', async () => {
+          let added = 0;
+          await updateState((draft) => {
+            for (const incomingCat of parsedImport.categories) {
+              let dest = draft.categories.find(
+                (c) => c.name.toLowerCase() === incomingCat.name.toLowerCase()
+              );
+              if (!dest) {
+                dest = { id: incomingCat.id, name: incomingCat.name, pins: [] };
+                draft.categories.push(dest);
+              }
+              const seen = new Set(dest.pins.map((p) => p.url));
+              for (const pin of incomingCat.pins) {
+                if (!seen.has(pin.url)) {
+                  seen.add(pin.url);
+                  dest.pins.push(pin);
+                  added += 1;
+                }
+              }
+            }
+          });
+          await render({ animate: true });
+          close();
+          showToast(`Merged ${added} new ${added === 1 ? 'site' : 'sites'}`);
+          syncAutoIcons();
+        });
+
+        footer.append(cancelBtn, replaceBtn, mergeBtn);
+      }
+    );
+  }
+
+  async function render({ animate = false } = {}) {
     const state = getState();
     const categories = state.categories;
+    renderCategoryTabs(categories);
     boardEl.textContent = '';
 
     if (categories.length === 0) {
@@ -1501,20 +1689,32 @@ export function initPins({
       pinBtn.append(createIcon('plus', 'icon'), document.createTextNode('Add Pin'));
       pinBtn.addEventListener('click', () => openPinModal());
 
+      const catBtn = document.createElement('button');
+      catBtn.type = 'button';
+      catBtn.className = 'btn btn-secondary';
+      catBtn.append(createIcon('folder-plus', 'icon'), document.createTextNode('New Category'));
+      catBtn.addEventListener('click', () => openCategoryModal());
+
       const bmBtn = document.createElement('button');
       bmBtn.type = 'button';
       bmBtn.className = 'btn btn-secondary';
       bmBtn.append(createIcon('bookmark', 'icon'), document.createTextNode('Import Bookmarks'));
       bmBtn.addEventListener('click', handleBookmarkImport);
 
-      actions.append(pinBtn, bmBtn);
+      actions.append(pinBtn, catBtn, bmBtn);
       empty.append(headingWrap, copy, actions);
       boardEl.appendChild(empty);
       return;
     }
 
-    for (let catIdx = 0; catIdx < categories.length; catIdx += 1) {
-      const category = categories[catIdx];
+    const visibleCategories =
+      activeCategoryId === 'all'
+        ? categories
+        : categories.filter((c) => c.id === activeCategoryId);
+
+    for (let vIdx = 0; vIdx < visibleCategories.length; vIdx += 1) {
+      const category = visibleCategories[vIdx];
+      const catIdx = categories.findIndex((c) => c.id === category.id);
       const section = document.createElement('section');
       section.className = 'category-section';
       section.dataset.categoryId = category.id;
@@ -1547,7 +1747,7 @@ export function initPins({
 
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
-      addBtn.className = 'icon-btn';
+      addBtn.className = 'icon-btn icon-btn-sm';
       addBtn.title = `Add pin to ${category.name}`;
       addBtn.setAttribute('aria-label', `Add pin to ${category.name}`);
       addBtn.appendChild(createIcon('plus', 'icon'));
@@ -1555,7 +1755,7 @@ export function initPins({
 
       const upBtn = document.createElement('button');
       upBtn.type = 'button';
-      upBtn.className = 'icon-btn';
+      upBtn.className = 'icon-btn icon-btn-sm';
       upBtn.title = 'Move category up';
       upBtn.setAttribute('aria-label', `Move ${category.name} up`);
       upBtn.disabled = catIdx === 0;
@@ -1564,7 +1764,7 @@ export function initPins({
 
       const downBtn = document.createElement('button');
       downBtn.type = 'button';
-      downBtn.className = 'icon-btn';
+      downBtn.className = 'icon-btn icon-btn-sm';
       downBtn.title = 'Move category down';
       downBtn.setAttribute('aria-label', `Move ${category.name} down`);
       downBtn.disabled = catIdx === categories.length - 1;
@@ -1573,15 +1773,15 @@ export function initPins({
 
       const renameBtn = document.createElement('button');
       renameBtn.type = 'button';
-      renameBtn.className = 'icon-btn';
+      renameBtn.className = 'icon-btn icon-btn-sm';
       renameBtn.title = `Rename ${category.name}`;
       renameBtn.setAttribute('aria-label', `Rename ${category.name}`);
-      renameBtn.appendChild(createIcon('edit', 'icon'));
+      renameBtn.appendChild(createIcon('pen-line', 'icon'));
       renameBtn.addEventListener('click', () => openCategoryModal(category));
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.className = 'icon-btn danger';
+      delBtn.className = 'icon-btn icon-btn-sm icon-btn-danger';
       delBtn.title = `Delete ${category.name}`;
       delBtn.setAttribute('aria-label', `Delete ${category.name}`);
       delBtn.appendChild(createIcon('trash', 'icon'));
@@ -1598,59 +1798,63 @@ export function initPins({
       });
 
       header.addEventListener('dragend', () => {
-        section.classList.remove('is-dragging');
         dragState = null;
-        clearDropIndicators();
+        section.classList.remove('is-dragging');
+        boardEl
+          .querySelectorAll('.drop-before, .drop-after, .is-drop-target')
+          .forEach((el) => el.classList.remove('drop-before', 'drop-after', 'is-drop-target'));
       });
 
       section.addEventListener('dragover', (e) => {
-        if (!dragState) return;
-        if (dragState.type === 'category' && dragState.sourceCatId !== category.id) {
-          e.preventDefault();
-          const rect = section.getBoundingClientRect();
-          const insertAfter = e.clientY > rect.top + rect.height / 2;
-          clearDropIndicators();
-          section.classList.add(insertAfter ? 'drop-after' : 'drop-before');
-        } else if (dragState.type === 'pin') {
-          e.preventDefault();
-        }
+        if (dragState?.type !== 'category' || dragState.sourceCatId === category.id) return;
+        e.preventDefault();
+        const rect = section.getBoundingClientRect();
+        const after = e.clientY > rect.top + rect.height / 2;
+        section.classList.toggle('drop-before', !after);
+        section.classList.toggle('drop-after', after);
+      });
+
+      section.addEventListener('dragleave', () => {
+        section.classList.remove('drop-before', 'drop-after');
       });
 
       section.addEventListener('drop', (e) => {
-        if (!dragState) return;
-        if (dragState.type === 'category' && dragState.sourceCatId !== category.id) {
-          e.preventDefault();
-          const rect = section.getBoundingClientRect();
-          const insertAfter = e.clientY > rect.top + rect.height / 2;
-          const current = dragState;
-          dragState = null;
-          clearDropIndicators();
-          moveCategory(current.sourceCatId, category.id, insertAfter);
-        }
+        if (dragState?.type !== 'category' || dragState.sourceCatId === category.id) return;
+        e.preventDefault();
+        const rect = section.getBoundingClientRect();
+        const insertAfter = e.clientY > rect.top + rect.height / 2;
+        section.classList.remove('drop-before', 'drop-after');
+        const current = dragState;
+        dragState = null;
+        moveCategory(current.sourceCatId, category.id, insertAfter);
       });
 
       const grid = document.createElement('div');
       grid.className = 'pins-grid';
+      grid.dataset.categoryId = category.id;
 
       grid.addEventListener('dragover', (e) => {
-        if (!dragState || dragState.type !== 'pin') return;
+        if (dragState?.type !== 'pin') return;
         e.preventDefault();
-        if (!e.target.closest('.pin-card')) {
-          clearDropIndicators();
-          grid.classList.add('drop-target');
+        grid.classList.add('is-drop-target');
+      });
+
+      grid.addEventListener('dragleave', (e) => {
+        if (!grid.contains(e.relatedTarget)) {
+          grid.classList.remove('is-drop-target');
         }
       });
 
       grid.addEventListener('drop', (e) => {
-        if (!dragState || dragState.type !== 'pin') return;
+        if (dragState?.type !== 'pin') return;
         if (e.target.closest('.pin-card')) return;
         e.preventDefault();
+        grid.classList.remove('is-drop-target');
         const current = dragState;
         dragState = null;
-        clearDropIndicators();
         movePin({
           sourceCatId: current.sourceCatId,
-          sourcePinId: current.sourcePinId,
+          pinId: current.sourcePinId,
           targetCatId: category.id
         });
       });
@@ -1658,8 +1862,8 @@ export function initPins({
       if (category.pins.length === 0) {
         const emptySlot = document.createElement('button');
         emptySlot.type = 'button';
-        emptySlot.className = 'pin-empty-slot';
-        emptySlot.append(createIcon('plus', 'icon'), document.createTextNode('Add a site'));
+        emptySlot.className = 'empty-category-slot';
+        emptySlot.append(createIcon('plus', 'icon'), document.createTextNode('Add first pin'));
         emptySlot.addEventListener('click', () => openPinModal({ categoryId: category.id }));
         grid.appendChild(emptySlot);
       } else {
@@ -1671,6 +1875,10 @@ export function initPins({
 
       section.append(header, grid);
       boardEl.appendChild(section);
+    }
+
+    if (animate) {
+      animateBoardTransition(lastTransitionDir);
     }
   }
 
@@ -1775,6 +1983,9 @@ export function initPins({
     openCategoryModal,
     handleBookmarkImport,
     openQuickPinSearch,
-    closeModal
+    closeModal,
+    selectCategory,
+    selectCategoryByIndex,
+    openExternalImportPreview
   };
 }

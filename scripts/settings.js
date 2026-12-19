@@ -1,4 +1,4 @@
-import { createId } from './storage.js';
+import { createId, getDefaultShortcuts } from './storage.js';
 import { putMedia, deleteMedia, getMedia } from './db.js';
 import { createIcon, createBrushStroke } from './icons.js';
 import {
@@ -13,7 +13,7 @@ import {
   syncBrowserTheme
 } from './theme.js';
 import { CLOCK_STYLES, CLOCK_ANIMATIONS } from './widgets.js';
-import { exportBackup, importBackupFile } from './backup.js';
+import { exportBackup, parseImportFile, applyZykraveBackup } from './backup.js';
 import { createColorWheel } from './color-wheel.js';
 import { SVG_WALLPAPER_PRESETS, buildGradientCss, getEffectiveWallpaper } from './wallpaper.js';
 import { hasOnlineHostPermission, requestOnlineHostPermission } from './favicon-capture.js';
@@ -30,6 +30,8 @@ export function initSettingsDrawer({
   onWallpaperChanged,
   onWidgetsChanged,
   onLayoutChanged,
+  onSearchChanged,
+  onExternalImport,
   onRefreshSiteIcons,
   onBackupRestored,
   wallpaperController,
@@ -840,31 +842,60 @@ export function initSettingsDrawer({
 
     if (activeWpMode === 'svg') {
       const svgGrid = document.createElement('div');
-      svgGrid.className = 'preset-grid';
+      svgGrid.className = 'svg-picker-groups';
 
-      for (const preset of SVG_WALLPAPER_PRESETS) {
-        const cardBtn = document.createElement('button');
-        cardBtn.type = 'button';
-        cardBtn.className = `preset-card${(wp.svgPreset || 'ink-waves') === preset.id ? ' active' : ''}`;
+      const groups = [
+        { label: 'Animated', mode: 'animated', icon: 'sparkles' },
+        { label: 'Static', mode: 'static', icon: 'image' }
+      ];
 
-        const top = document.createElement('span');
-        top.className = 'svg-preset-head';
-        top.append(createIcon('sparkles', 'icon'), document.createTextNode(preset.name));
+      for (const grp of groups) {
+        const grpLabel = document.createElement('div');
+        grpLabel.className = 'svg-group-label';
+        grpLabel.textContent = grp.label;
+        svgGrid.appendChild(grpLabel);
 
-        const sub = document.createElement('span');
-        sub.className = 'wallpaper-meta';
-        sub.textContent = preset.desc;
+        const grid = document.createElement('div');
+        grid.className = 'preset-grid';
 
-        cardBtn.append(top, sub);
-        cardBtn.addEventListener('click', async () => {
-          await updateState((draft) => {
-            draft.wallpaper.type = 'svg';
-            draft.wallpaper.svgPreset = preset.id;
+        for (const preset of SVG_WALLPAPER_PRESETS.filter((p) => (p.mode || 'animated') === grp.mode)) {
+          const cardBtn = document.createElement('button');
+          cardBtn.type = 'button';
+          cardBtn.className = `preset-card${preset.asset ? ' preset-card--thumb' : ''}${(wp.svgPreset || 'ink-waves') === preset.id ? ' active' : ''}`;
+
+          if (preset.asset) {
+            const thumb = document.createElement('img');
+            thumb.className = 'preset-scene-thumb';
+            thumb.src = preset.asset;
+            thumb.alt = '';
+            thumb.loading = 'lazy';
+            thumb.decoding = 'async';
+            cardBtn.appendChild(thumb);
+          }
+
+          const top = document.createElement('span');
+          top.className = 'svg-preset-head';
+          if (!preset.asset) {
+            top.append(createIcon(grp.icon, 'icon'));
+          }
+          top.append(document.createTextNode(preset.name));
+
+          const sub = document.createElement('span');
+          sub.className = 'wallpaper-meta';
+          sub.textContent = preset.desc;
+
+          cardBtn.append(top, sub);
+          cardBtn.addEventListener('click', async () => {
+            await updateState((draft) => {
+              draft.wallpaper.type = 'svg';
+              draft.wallpaper.svgPreset = preset.id;
+            });
+            await onWallpaperChanged?.();
+            renderDrawerContents();
           });
-          await onWallpaperChanged?.();
-          renderDrawerContents();
-        });
-        svgGrid.appendChild(cardBtn);
+          grid.appendChild(cardBtn);
+        }
+        svgGrid.appendChild(grid);
       }
 
       const tintCard = document.createElement('div');
@@ -1795,13 +1826,13 @@ export function initSettingsDrawer({
 
     const importFileInput = document.createElement('input');
     importFileInput.type = 'file';
-    importFileInput.accept = 'application/json,.json';
+    importFileInput.accept = 'application/json,.json,.html,.htm,.txt';
     importFileInput.className = 'visually-hidden';
 
     const importBtn = document.createElement('button');
     importBtn.type = 'button';
     importBtn.className = 'btn btn-secondary btn-sm';
-    importBtn.append(createIcon('upload', 'icon'), document.createTextNode('Import Backup'));
+    importBtn.append(createIcon('upload', 'icon'), document.createTextNode('Import Backup / Links'));
     importBtn.addEventListener('click', () => importFileInput.click());
 
     importFileInput.addEventListener('change', async () => {
@@ -1809,22 +1840,264 @@ export function initSettingsDrawer({
       importFileInput.value = '';
       if (!file) return;
       try {
-        const restored = await importBackupFile(file);
-        await onBackupRestored?.(restored);
-        renderDrawerContents();
-        showToast('Backup restored');
+        const parsed = await parseImportFile(file);
+        if (parsed.kind === 'zykrave-backup') {
+          const restored = await applyZykraveBackup(parsed);
+          await onBackupRestored?.(restored);
+          renderDrawerContents();
+          showToast('Zykrave Home backup restored');
+        } else {
+          close();
+          onExternalImport?.(parsed);
+        }
       } catch (err) {
-        showToast(err?.message || 'Failed to import backup', 4800);
+        showToast(err?.message || 'Failed to import file', 4800);
       }
     });
 
     const backupNote = document.createElement('span');
     backupNote.className = 'wallpaper-meta';
-    backupNote.textContent = 'Saves all settings, themes, pins, custom icons, and uploaded wallpapers into one JSON file.';
+    backupNote.textContent = 'Supports Zykrave Home JSON, browser HTML bookmarks, Firefox/Chrome JSON, nightTab, Bonjourr, Tabliss, Speed Dial, OneTab, and generic JSON link exports.';
 
     backupActions.append(exportBtn, importBtn, importFileInput);
     backupCard.append(backupActions, backupNote);
     backupSection.append(backupHeading, backupCard);
+
+    // 8. Search Bar & Suggestions section
+    const searchSection = document.createElement('section');
+    searchSection.className = 'drawer-section';
+    const searchHeading = document.createElement('h3');
+    searchHeading.className = 'drawer-section-title';
+    searchHeading.textContent = 'Search Bar & Suggestions';
+
+    const sState = state.search || { hidden: false, suggestionsEnabled: true, webSuggestionsEnabled: true };
+
+    function makeSearchToggle(label, checked, onToggle) {
+      const row = document.createElement('label');
+      row.className = 'switch-row compact';
+      const span = document.createElement('span');
+      span.className = 'switch-title';
+      span.textContent = label;
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.className = 'switch-input';
+      input.checked = Boolean(checked);
+      input.addEventListener('change', () => onToggle(input.checked));
+      row.append(span, input);
+      return row;
+    }
+
+    const showSearchToggle = makeSearchToggle('Show search bar', !sState.hidden, async (visible) => {
+      await updateState((draft) => {
+        draft.search.hidden = !visible;
+      });
+      onSearchChanged?.();
+      renderDrawerContents();
+    });
+
+    const suggestionsToggle = makeSearchToggle(
+      'Show suggestions dropdown (pins, categories, bookmarks)',
+      sState.suggestionsEnabled !== false,
+      async (enabled) => {
+        await updateState((draft) => {
+          draft.search.suggestionsEnabled = enabled;
+        });
+        onSearchChanged?.();
+      }
+    );
+
+    const webSugToggle = makeSearchToggle(
+      'Include live web autocomplete suggestions',
+      sState.webSuggestionsEnabled !== false,
+      async (enabled) => {
+        if (enabled) {
+          const allowed = await hasOnlineHostPermission();
+          if (!allowed) {
+            const granted = await requestOnlineHostPermission();
+            if (!granted) {
+              showToast('Host permission is needed for live web suggestions.', 3600);
+              renderDrawerContents();
+              return;
+            }
+          }
+        }
+        await updateState((draft) => {
+          draft.search.webSuggestionsEnabled = enabled;
+        });
+        onSearchChanged?.({ refreshPerm: true });
+      }
+    );
+
+    const searchHint = document.createElement('p');
+    searchHint.className = 'wallpaper-meta';
+    searchHint.textContent = 'Hide the search bar for a cleaner look, or press your Focus Search shortcut to jump straight to typing.';
+
+    searchSection.append(searchHeading, showSearchToggle, suggestionsToggle, webSugToggle, searchHint);
+
+    // 9. Keyboard Shortcuts section
+    const shortcutsSection = document.createElement('section');
+    shortcutsSection.className = 'drawer-section';
+    const shortcutsHeading = document.createElement('h3');
+    shortcutsHeading.className = 'drawer-section-title';
+    shortcutsHeading.textContent = 'Keyboard Shortcuts';
+
+    const scDefaults = getDefaultShortcuts();
+    const scState = { ...scDefaults, ...(state.shortcuts || {}) };
+
+    function formatKeyEventCombo(e) {
+      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null;
+      const parts = [];
+      if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+      if (e.altKey) parts.push('Alt');
+      if (e.shiftKey) parts.push('Shift');
+
+      let keyName = e.key;
+      if (keyName === ' ') keyName = 'Space';
+      else if (keyName.length === 1) keyName = keyName.toUpperCase();
+      parts.push(keyName);
+      return parts.join('+');
+    }
+
+    const shortcutDefs = [
+      { id: 'quickSearch', label: 'Quick pin search' },
+      { id: 'focusSearch', label: 'Focus search bar' },
+      { id: 'openSettings', label: 'Open / close Customize' },
+      { id: 'newPin', label: 'Add new pin' },
+      { id: 'newCategory', label: 'Create new category' },
+      { id: 'toggleTheme', label: 'Toggle light / dark theme' },
+      { id: 'toggleSearchBar', label: 'Show / hide search bar' }
+    ];
+
+    const scList = document.createElement('div');
+    scList.className = 'shortcut-list';
+
+    shortcutDefs.forEach(({ id, label }) => {
+      const row = document.createElement('div');
+      row.className = 'shortcut-row';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'shortcut-label';
+      nameEl.textContent = label;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shortcut-record-btn';
+      btn.textContent = scState[id] || 'None';
+      btn.title = 'Click and press a new key combination (Backspace to clear)';
+
+      let listening = false;
+      const stopListening = () => {
+        listening = false;
+        btn.classList.remove('is-recording');
+        btn.textContent = getState().shortcuts?.[id] || 'None';
+        document.removeEventListener('keydown', onKeyCapture, true);
+      };
+
+      const onKeyCapture = async (e) => {
+        if (!listening) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (e.key === 'Escape') {
+          stopListening();
+          return;
+        }
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          listening = false;
+          document.removeEventListener('keydown', onKeyCapture, true);
+          await updateState((draft) => {
+            draft.shortcuts = { ...scDefaults, ...(draft.shortcuts || {}), [id]: '' };
+          });
+          btn.classList.remove('is-recording');
+          btn.textContent = 'None';
+          showToast(`${label} shortcut cleared`);
+          return;
+        }
+
+        const combo = formatKeyEventCombo(e);
+        if (!combo) return;
+
+        listening = false;
+        document.removeEventListener('keydown', onKeyCapture, true);
+        await updateState((draft) => {
+          draft.shortcuts = { ...scDefaults, ...(draft.shortcuts || {}), [id]: combo };
+        });
+        btn.classList.remove('is-recording');
+        btn.textContent = combo;
+        showToast(`${label}: ${combo}`);
+      };
+
+      btn.addEventListener('click', () => {
+        if (listening) {
+          stopListening();
+          return;
+        }
+        listening = true;
+        btn.classList.add('is-recording');
+        btn.textContent = 'Press keys...';
+        document.addEventListener('keydown', onKeyCapture, true);
+      });
+
+      btn.addEventListener('blur', () => {
+        if (listening) stopListening();
+      });
+
+      row.append(nameEl, btn);
+      scList.appendChild(row);
+    });
+
+    // Number 1-9 modifiers for Pins & Categories
+    function makeModifierSelect(label, key, value) {
+      const row = document.createElement('div');
+      row.className = 'shortcut-row';
+      const nameEl = document.createElement('label');
+      nameEl.className = 'shortcut-label';
+      nameEl.htmlFor = `sc-mod-${key}`;
+      nameEl.textContent = label;
+
+      const select = document.createElement('select');
+      select.id = `sc-mod-${key}`;
+      select.className = 'field-select shortcut-mod-select';
+      [
+        { v: 'none', t: '1–9 (no modifier)' },
+        { v: 'shift', t: 'Shift + 1–9' },
+        { v: 'alt', t: 'Alt + 1–9' },
+        { v: 'ctrl', t: 'Ctrl + 1–9' },
+        { v: 'off', t: 'Disabled' }
+      ].forEach(({ v, t }) => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = t;
+        select.appendChild(opt);
+      });
+      select.value = value;
+      select.addEventListener('change', async () => {
+        await updateState((draft) => {
+          draft.shortcuts = { ...scDefaults, ...(draft.shortcuts || {}), [key]: select.value };
+        });
+        showToast(`${label} updated`);
+      });
+
+      row.append(nameEl, select);
+      return row;
+    }
+
+    const pinModRow = makeModifierSelect('Open pinned site 1–9', 'pinModifier', scState.pinModifier);
+    const catModRow = makeModifierSelect('Switch category 1–9', 'categoryModifier', scState.categoryModifier);
+
+    const resetScBtn = document.createElement('button');
+    resetScBtn.type = 'button';
+    resetScBtn.className = 'btn btn-secondary btn-sm';
+    resetScBtn.textContent = 'Reset Shortcuts to Default';
+    resetScBtn.addEventListener('click', async () => {
+      await updateState((draft) => {
+        draft.shortcuts = getDefaultShortcuts();
+      });
+      renderDrawerContents();
+      showToast('Shortcuts reset to defaults');
+    });
+
+    shortcutsSection.append(shortcutsHeading, scList, pinModRow, catModRow, resetScBtn);
 
     function buildAccordionCard({ id, icon, title: cardTitle, summary, sections }) {
       const expanded = openSections.has(id);
@@ -1957,10 +2230,24 @@ export function initSettingsDrawer({
         sections: [iconsSection]
       }),
       buildAccordionCard({
+        id: 'search',
+        icon: 'search',
+        title: 'Search & Suggestions',
+        summary: sState.hidden ? 'Search bar hidden' : sState.suggestionsEnabled !== false ? 'All suggestions on' : 'Suggestions off',
+        sections: [searchSection]
+      }),
+      buildAccordionCard({
+        id: 'shortcuts',
+        icon: 'sparkles',
+        title: 'Keyboard Shortcuts',
+        summary: 'Click any key to rebind',
+        sections: [shortcutsSection]
+      }),
+      buildAccordionCard({
         id: 'backup',
         icon: 'download',
         title: 'Backup & Restore',
-        summary: 'Export or import JSON',
+        summary: 'Zykrave, HTML & extensions',
         sections: [backupSection]
       })
     );

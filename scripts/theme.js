@@ -42,8 +42,8 @@ export const THEME_PRESETS = {
       surface: '#F2F6F0',
       card: '#F8FAF7',
       text: '#162019',
-      muted: '#556559',
-      border: '#CCD8CA',
+      muted: '#405044',
+      border: '#B8C8B5',
       accent: '#236B4E'
     },
     dark: {
@@ -51,8 +51,8 @@ export const THEME_PRESETS = {
       surface: '#19211C',
       card: '#212B25',
       text: '#E9F0EA',
-      muted: '#99A89D',
-      border: '#2E3B32',
+      muted: '#B6C5BA',
+      border: '#3E4F43',
       accent: '#63C79B'
     }
   },
@@ -64,8 +64,8 @@ export const THEME_PRESETS = {
       surface: '#FAF3ED',
       card: '#FDF9F6',
       text: '#221712',
-      muted: '#735C52',
-      border: '#E2CFC3',
+      muted: '#59443B',
+      border: '#D1BAAF',
       accent: '#B8472A'
     },
     dark: {
@@ -73,8 +73,8 @@ export const THEME_PRESETS = {
       surface: '#231B18',
       card: '#2C221E',
       text: '#F5EAE3',
-      muted: '#B39B90',
-      border: '#3D302B',
+      muted: '#CEB8AD',
+      border: '#50403A',
       accent: '#EB7D60'
     }
   },
@@ -86,8 +86,8 @@ export const THEME_PRESETS = {
       surface: '#F2F5F8',
       card: '#F9FBFD',
       text: '#141B24',
-      muted: '#576575',
-      border: '#CFD8E3',
+      muted: '#414F5F',
+      border: '#B8C5D4',
       accent: '#1F5FC4'
     },
     dark: {
@@ -95,8 +95,8 @@ export const THEME_PRESETS = {
       surface: '#181E27',
       card: '#202834',
       text: '#E9EEF5',
-      muted: '#98A6B8',
-      border: '#2D3746',
+      muted: '#B6C3D4',
+      border: '#3F4C5F',
       accent: '#6FA3FF'
     }
   },
@@ -108,8 +108,8 @@ export const THEME_PRESETS = {
       surface: '#F9F3F6',
       card: '#FDF9FB',
       text: '#23161E',
-      muted: '#705A68',
-      border: '#E0CED8',
+      muted: '#574350',
+      border: '#CDB7C4',
       accent: '#A1316C'
     },
     dark: {
@@ -117,7 +117,7 @@ export const THEME_PRESETS = {
       surface: '#21191E',
       card: '#2A2026',
       text: '#F4EBF0',
-      muted: '#AE97A5',
+      muted: '#CAB4C2',
       border: '#3A2C34',
       accent: '#E87AB3'
     }

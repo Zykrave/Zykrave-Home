@@ -1,4 +1,4 @@
-import { loadState, saveState, STORAGE_KEY } from '../scripts/storage.js';
+import { loadState, saveState, STORAGE_KEY, getDefaultShortcuts } from '../scripts/storage.js';
 import { createIcon } from '../scripts/icons.js';
 import { initSearch } from '../scripts/search.js';
 import { initPins } from '../scripts/pins.js';
@@ -275,18 +275,24 @@ async function init() {
   });
   await wallpaperController.render(effectiveWallpaper);
 
-  await initSearch({
+  let pinsController = null;
+
+  const searchController = await initSearch({
+    sectionEl: document.getElementById('search-section'),
     formEl: document.getElementById('search-form'),
     inputEl: document.getElementById('search-input'),
     engineSelectEl: document.getElementById('search-engine-select'),
     modeBadgeEl: document.getElementById('search-mode-badge'),
     submitBtnEl: document.getElementById('search-submit-btn'),
+    suggestionsEl: document.getElementById('search-suggestions'),
     getState,
-    updateState
+    updateState,
+    onSelectCategory: (catId) => pinsController?.selectCategory(catId)
   });
 
-  const pinsController = initPins({
+  pinsController = initPins({
     boardEl: document.getElementById('pins-board'),
+    categoryTabsEl: document.getElementById('category-tabs'),
     addPinBtn: document.getElementById('add-pin-btn'),
     modalHostEl: document.getElementById('modal-host'),
     contextMenuEl: document.getElementById('context-menu'),
@@ -334,6 +340,13 @@ async function init() {
     onLayoutChanged: (overrideLayout) => {
       applyLayout(overrideLayout || appState.layout);
     },
+    onSearchChanged: ({ refreshPerm } = {}) => {
+      if (refreshPerm) searchController.refreshPermissionCache();
+      searchController.applyVisibility();
+    },
+    onExternalImport: (parsed) => {
+      pinsController.openExternalImportPreview(parsed);
+    },
     onRefreshSiteIcons: async (opts) => pinsController.syncAutoIcons(opts),
     onBackupRestored: async (restoredState) => {
       appState = restoredState;
@@ -341,6 +354,7 @@ async function init() {
       applyThemeAndButton(appState.theme);
       await syncBrowserTheme(appState.theme);
       applyLayout(appState.layout);
+      searchController.applyVisibility();
       widgetsController.update(appState.widgets);
       const effWp = getEffectiveWallpaper(appState.wallpaper);
       updateWallpaperBodyClass(effWp);
@@ -415,11 +429,45 @@ async function init() {
     return Boolean(target.isContentEditable);
   }
 
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+  function matchesShortcutCombo(e, combo) {
+    if (!combo || typeof combo !== 'string') return false;
+    const parts = combo.split('+').map((p) => p.trim()).filter(Boolean);
+    if (parts.length === 0) return false;
+    const targetKey = parts[parts.length - 1].toLowerCase();
+    const wantCtrl = parts.some((p) => p.toLowerCase() === 'ctrl' || p.toLowerCase() === 'meta');
+    const wantAlt = parts.some((p) => p.toLowerCase() === 'alt');
+    const wantShift = parts.some((p) => p.toLowerCase() === 'shift');
+
+    if (Boolean(e.ctrlKey || e.metaKey) !== wantCtrl) return false;
+    if (Boolean(e.altKey) !== wantAlt) return false;
+    if (Boolean(e.shiftKey) !== wantShift) return false;
+
+    const pressedKey = e.key === ' ' ? 'space' : e.key.toLowerCase();
+    return pressedKey === targetKey;
+  }
+
+  function matchesModifier(e, mod) {
+    if (!mod || mod === 'off') return false;
+    const hasCtrl = e.ctrlKey || e.metaKey;
+    if (mod === 'none') return !hasCtrl && !e.altKey && !e.shiftKey;
+    if (mod === 'shift') return !hasCtrl && !e.altKey && e.shiftKey;
+    if (mod === 'alt') return !hasCtrl && e.altKey && !e.shiftKey;
+    if (mod === 'ctrl') return hasCtrl && !e.altKey && !e.shiftKey;
+    return false;
+  }
+
+  document.addEventListener('keydown', async (e) => {
+    const sc = { ...getDefaultShortcuts(), ...(appState.shortcuts || {}) };
+    const typing = isTypingTarget(e.target);
+    const modalHost = document.getElementById('modal-host');
+    const modalOpen = !modalHost.hidden;
+    const menuOpen = !document.getElementById('context-menu').hidden;
+    const drawerOpen = !document.getElementById('settings-drawer-host').hidden;
+
+    // Quick pin search (works even while typing if it uses a modifier like Ctrl+K)
+    if (sc.quickSearch && matchesShortcutCombo(e, sc.quickSearch) && (!typing || sc.quickSearch.includes('+'))) {
       e.preventDefault();
-      const modalHost = document.getElementById('modal-host');
-      if (modalHost && !modalHost.hidden && modalHost.dataset.modalKind === 'quick-search') {
+      if (modalOpen && modalHost.dataset.modalKind === 'quick-search') {
         pinsController.closeModal();
         return;
       }
@@ -427,18 +475,76 @@ async function init() {
       return;
     }
 
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key >= '1' && e.key <= '9') {
-      if (isTypingTarget(e.target)) return;
-      const modalOpen = !document.getElementById('modal-host').hidden;
-      const menuOpen = !document.getElementById('context-menu').hidden;
-      const drawerOpen = !document.getElementById('settings-drawer-host').hidden;
-      if (modalOpen || menuOpen || drawerOpen) return;
+    // Open/close Customize drawer
+    if (sc.openSettings && matchesShortcutCombo(e, sc.openSettings) && (!typing || sc.openSettings.includes('+'))) {
+      e.preventDefault();
+      document.getElementById('customize-btn')?.click();
+      return;
+    }
 
-      const allPins = appState.categories.flatMap((c) => c.pins);
-      const targetPin = allPins[Number(e.key) - 1];
-      if (targetPin) {
+    if (typing || modalOpen || menuOpen) return;
+
+    // Focus search bar
+    if (sc.focusSearch && matchesShortcutCombo(e, sc.focusSearch)) {
+      if (searchController.focus()) {
         e.preventDefault();
-        window.location.assign(targetPin.url);
+      }
+      return;
+    }
+
+    // Add new pin
+    if (sc.newPin && matchesShortcutCombo(e, sc.newPin)) {
+      e.preventDefault();
+      document.getElementById('add-pin-btn')?.click();
+      return;
+    }
+
+    // Create new category
+    if (sc.newCategory && matchesShortcutCombo(e, sc.newCategory)) {
+      e.preventDefault();
+      pinsController.openCategoryModal();
+      return;
+    }
+
+    // Toggle light/dark theme
+    if (sc.toggleTheme && matchesShortcutCombo(e, sc.toggleTheme)) {
+      e.preventDefault();
+      document.getElementById('quick-mode-btn')?.click();
+      return;
+    }
+
+    // Toggle search bar visibility
+    if (sc.toggleSearchBar && matchesShortcutCombo(e, sc.toggleSearchBar)) {
+      e.preventDefault();
+      await updateState((draft) => {
+        draft.search.hidden = !draft.search.hidden;
+      });
+      searchController.applyVisibility();
+      settingsDrawer.refresh();
+      showToast(appState.search.hidden ? 'Search bar hidden' : 'Search bar shown');
+      return;
+    }
+
+    if (drawerOpen) return;
+
+    // Digit1..Digit9 handles both pin launch and category switch reliably across keyboard layouts
+    const digitMatch = /^Digit([1-9])$/.exec(e.code || '');
+    if (digitMatch) {
+      const idx = Number(digitMatch[1]) - 1;
+
+      if (matchesModifier(e, sc.categoryModifier)) {
+        const switched = await pinsController.selectCategoryByIndex(idx);
+        if (switched) e.preventDefault();
+        return;
+      }
+
+      if (matchesModifier(e, sc.pinModifier)) {
+        const allPins = appState.categories.flatMap((c) => c.pins);
+        const targetPin = allPins[idx];
+        if (targetPin) {
+          e.preventDefault();
+          window.location.assign(targetPin.url);
+        }
       }
     }
   });

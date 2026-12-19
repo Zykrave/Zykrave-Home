@@ -2285,3 +2285,750 @@ body.pin-style-compact .pin-name {
     transform: none !important;
   }
 }
+
+/* ============================================================
+   Zykrave Home 1.0.0.3 Upgrades:
+   Seamless video loop, readability boost, smooth animations,
+   search suggestions, category tabs, shortcut recorder
+   ============================================================ */
+
+/* Dual-video crossfade layering */
+.wallpaper-video-el {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  will-change: opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+/* Improved contrast & readability across all themes */
+:root {
+  --muted: #544C42;
+  --border: #CFC3AE;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --text: #F7F2E8;
+    --muted: #C2B8A8;
+    --border: #443E35;
+  }
+}
+
+:root[data-theme='dark'] {
+  --text: #F7F2E8;
+  --muted: #C2B8A8;
+  --border: #443E35;
+}
+
+/* Better readability on buttons, inputs, and cards over wallpapers */
+body.has-wallpaper .hero-clock,
+body.has-wallpaper .hero-date,
+body.has-wallpaper .hero-greeting,
+body.has-wallpaper .section-title,
+body.has-wallpaper .brand-name-btn {
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.32);
+}
+
+body.has-wallpaper .topbar-btn,
+body.has-wallpaper .topbar-icon-btn,
+body.has-wallpaper .icon-btn,
+body.has-wallpaper .btn-secondary {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-color: color-mix(in srgb, var(--border) 90%, var(--text) 14%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+
+body.has-wallpaper .search-bar {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-color: color-mix(in srgb, var(--border) 90%, var(--text) 16%);
+  backdrop-filter: blur(16px) saturate(145%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
+body.has-wallpaper .pin-card {
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  border-color: color-mix(in srgb, var(--border) 88%, var(--text) 12%);
+  backdrop-filter: blur(14px) saturate(135%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.topbar-btn,
+.icon-btn,
+.btn {
+  font-weight: 600;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 180ms ease,
+              border-color 180ms ease,
+              box-shadow 180ms ease,
+              color 180ms ease;
+}
+
+.topbar-btn:active,
+.icon-btn:active,
+.btn:active,
+.pin-card:active,
+.category-tab:active {
+  transform: scale(0.96);
+}
+
+.pin-card {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 200ms ease,
+              border-color 200ms ease,
+              box-shadow 220ms ease;
+}
+
+.pin-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-soft);
+}
+
+.pin-name {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+/* Smooth page entrance */
+.topbar,
+.hero-widgets,
+.search-section,
+.category-tabs,
+.pins-board {
+  animation: zykraveFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-widgets { animation-delay: 40ms; }
+.search-section { animation-delay: 80ms; }
+.category-tabs { animation-delay: 110ms; }
+.pins-board { animation-delay: 140ms; }
+
+@keyframes zykraveFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Search bar & suggestions dropdown */
+.search-bar {
+  position: relative;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-overlay);
+  padding: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  backdrop-filter: blur(18px) saturate(140%);
+  animation: suggestionPop 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes suggestionPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.suggestion-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.suggestion-item:hover,
+.suggestion-item.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.suggestion-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.suggestion-item.is-active .suggestion-icon {
+  color: var(--accent);
+}
+
+.suggestion-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.suggestion-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-subtitle {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--border) 48%, transparent);
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.suggestion-enable-web {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.suggestion-enable-web:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: var(--accent);
+}
+
+/* Category tabs bar */
+.category-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.category-tabs-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.category-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 170ms ease,
+              border-color 170ms ease,
+              color 170ms ease,
+              box-shadow 170ms ease;
+}
+
+.category-tab:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.category-tab.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.category-tab-key {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  opacity: 0.8;
+}
+
+.category-tab-add {
+  border-style: dashed;
+  color: var(--text);
+}
+
+.category-tab-add .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Smooth directional transitions when switching categories */
+.pins-board.cat-transition-right {
+  animation: catSlideRight 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pins-board.cat-transition-left {
+  animation: catSlideLeft 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pins-board.cat-transition-fade {
+  animation: catFade 240ms ease both;
+}
+
+@keyframes catSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes catSlideLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes catFade {
+  from { opacity: 0; transform: scale(0.99); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Shortcut recorder UI in Settings */
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shortcut-label {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.shortcut-record-btn {
+  min-width: 112px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.shortcut-record-btn:hover {
+  border-color: var(--accent);
+}
+
+.shortcut-record-btn.is-recording {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  color: var(--accent);
+}
+
+.shortcut-mod-select {
+  width: auto;
+  min-width: 148px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+
+.modal-copy {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* Smoother drawer/modal/toast entry */
+.toast {
+  animation: zykraveFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Respect reduced motion everywhere */
+@media (prefers-reduced-motion: reduce) {
+  .topbar,
+  .hero-widgets,
+  .search-section,
+  .category-tabs,
+  .pins-board,
+  .search-suggestions,
+  .pins-board.cat-transition-right,
+  .pins-board.cat-transition-left,
+  .pins-board.cat-transition-fade,
+  .toast {
+    animation: none !important;
+  }
+
+  .topbar-btn,
+  .icon-btn,
+  .btn,
+  .pin-card,
+  .category-tab,
+  .suggestion-item {
+    transition: none !important;
+  }
+}
+
+/* Fix stacking context so search suggestions always render above category tabs and pins */
+.search-section {
+  position: relative;
+  z-index: 40;
+}
+
+.search-bar {
+  position: relative;
+  z-index: 40;
+}
+
+.search-suggestions {
+  z-index: 120;
+  background: var(--surface);
+  opacity: 1;
+}
+
+.category-tabs {
+  position: relative;
+  z-index: 10;
+}
+
+.pins-board {
+  position: relative;
+  z-index: 1;
+}
+
+.topbar,
+.hero-widgets,
+.search-section,
+.category-tabs,
+.pins-board {
+  animation-fill-mode: backwards;
+}
+
+/* Ensure search bar actually hides and layout stays balanced with no empty gap */
+.search-section[hidden],
+body.search-hidden .search-section {
+  display: none !important;
+}
+
+body.search-hidden .hero-widgets {
+  margin-bottom: 10px;
+}
+
+body.search-hidden .main-content {
+  gap: 20px;
+  padding-top: clamp(28px, 6vh, 64px);
+}
+
+body.search-hidden .category-tabs {
+  margin-top: 4px;
+  margin-bottom: 12px;
+}
+
+/* Fix unreadable native select styling on Keyboard Shortcuts modifier dropdowns */
+.shortcut-mod-select {
+  width: auto;
+  min-width: 158px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  color-scheme: light;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+:root[data-theme='dark'] .shortcut-mod-select {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .shortcut-mod-select {
+    color-scheme: dark;
+  }
+}
+
+.shortcut-mod-select:hover,
+.shortcut-mod-select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.shortcut-mod-select option {
+  background-color: var(--card);
+  color: var(--text);
+}
+
+/* ============================================================
+   Lightweight SVG Background Animations & GPU/CPU Optimization
+   ============================================================ */
+.wallpaper-svg {
+  contain: strict;
+  pointer-events: none;
+}
+
+.wallpaper-svg--static {
+  animation: none !important;
+}
+
+.svg-group-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 10px 0 6px;
+}
+
+.svg-group-label:first-child {
+  margin-top: 2px;
+}
+
+/* Lighter compositor cost: avoid heavy backdrop-filter blur on dozens of repeated cards/tabs */
+body.has-wallpaper .pin-card,
+body.has-wallpaper .category-tab,
+body.has-wallpaper .topbar-btn,
+body.has-wallpaper .topbar-icon-btn,
+body.has-wallpaper .icon-btn,
+body.has-wallpaper .btn-secondary {
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+}
+
+/* Only keep a single light blur on the search bar itself */
+body.has-wallpaper .search-bar {
+  backdrop-filter: blur(8px);
+}
+
+/* New lightweight SVG keyframes (transform/opacity only, slow calm cycles) */
+.svg-anim-twinkle-1 {
+  animation: zkTwinkle 6.5s ease-in-out infinite alternate;
+}
+
+.svg-anim-twinkle-2 {
+  animation: zkTwinkle 8.5s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes zkTwinkle {
+  from { opacity: 0.12; }
+  to { opacity: 0.34; }
+}
+
+.svg-anim-horizon {
+  animation: zkHorizonDrift 18s ease-in-out infinite alternate;
+}
+
+@keyframes zkHorizonDrift {
+  from { transform: translateY(0px); }
+  to { transform: translateY(-22px); }
+}
+
+.wallpaper-layer.motion-paused .svg-anim-twinkle-1,
+.wallpaper-layer.motion-paused .svg-anim-twinkle-2,
+.wallpaper-layer.motion-paused .svg-anim-horizon {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-svg * {
+    animation: none !important;
+  }
+}
+
+/* Static scene wallpaper thumbnails */
+.preset-card--thumb {
+  padding: 6px;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.preset-scene-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+
+.wallpaper-static-scene {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ============================================================
+   Airtight Contrast Fix (all themes + mixed light/dark wallpapers)
+   Surface elements ALWAYS use theme --text on --card/--surface.
+   Only floating hero text uses adaptive --wall-text.
+   ============================================================ */
+
+body.has-wallpaper .pin-card,
+body.has-wallpaper .pin-card:hover {
+  background: var(--card) !important;
+  color: var(--text) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 92%, var(--text) 14%) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22) !important;
+}
+
+body.has-wallpaper .pin-card .pin-name,
+body.has-wallpaper .pin-card .pin-title,
+body.has-wallpaper .pin-card span,
+.pin-card .pin-name,
+.pin-card .pin-title {
+  color: var(--text) !important;
+  text-shadow: none !important;
+}
+
+body.has-wallpaper .category-tab {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 92%, var(--text) 16%) !important;
+  text-shadow: none !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+body.has-wallpaper .category-tab.is-active,
+.category-tab.is-active {
+  background: var(--accent) !important;
+  color: var(--accent-fg) !important;
+  border-color: var(--accent) !important;
+  text-shadow: none !important;
+}
+
+body.has-wallpaper .category-tab-key {
+  color: inherit !important;
+  background: color-mix(in srgb, currentColor 16%, transparent) !important;
+}
+
+/* Give category headings (e.g. Quick Access) a clean theme pill so they stay crisp
+   even on split light-sky / dark-forest wallpapers */
+body.has-wallpaper .section-heading-wrap {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 88%, var(--text) 12%);
+  padding: 5px 14px;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+body.has-wallpaper .section-title {
+  color: var(--text) !important;
+  text-shadow: none !important;
+}
+
+body.has-wallpaper .topbar-btn,
+body.has-wallpaper .topbar-icon-btn,
+body.has-wallpaper .icon-btn,
+body.has-wallpaper .btn-secondary {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: color-mix(in srgb, var(--border) 92%, var(--text) 16%) !important;
+  text-shadow: none !important;
+}
+
+body.has-wallpaper .search-bar {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: color-mix(in srgb, var(--border) 92%, var(--text) 16%) !important;
+}
+
+body.has-wallpaper .search-input,
+body.has-wallpaper .search-engine-select,
+body.has-wallpaper .search-leading-icon {
+  color: var(--text) !important;
+  text-shadow: none !important;
+}
+
+body.has-wallpaper .search-input::placeholder {
+  color: var(--muted) !important;
+}
+
+body.has-wallpaper .drag-handle {
+  color: var(--text) !important;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+body.has-wallpaper .category-actions .icon-btn {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}

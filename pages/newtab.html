@@ -40,7 +40,7 @@
         <p id="widget-greeting" class="hero-greeting"></p>
       </section>
 
-      <section class="search-section" aria-label="Search">
+      <section id="search-section" class="search-section" aria-label="Search">
         <form id="search-form" class="search-bar" autocomplete="off">
           <span class="search-leading-icon" aria-hidden="true"></span>
           <label class="visually-hidden" for="search-input">Search or enter a URL</label>
@@ -48,16 +48,18 @@
             id="search-input"
             class="search-input"
             type="search"
-            placeholder="Search the web or type a URL..."
+            placeholder="Search the web, pins, bookmarks, or type a URL..."
             autofocus
           >
           <span id="search-mode-badge" class="search-mode-badge" data-mode="search" hidden>Open URL</span>
           <label class="visually-hidden" for="search-engine-select">Search engine</label>
           <select id="search-engine-select" class="search-engine-select" title="Choose search engine"></select>
           <button id="search-submit-btn" type="submit" class="search-submit-btn" aria-label="Search or open URL"></button>
+          <div id="search-suggestions" class="search-suggestions" hidden></div>
         </form>
       </section>
 
+      <nav id="category-tabs" class="category-tabs" aria-label="Categories"></nav>
       <section id="pins-board" class="pins-board" aria-label="Pinned sites"></section>
     </main>
   </div>
